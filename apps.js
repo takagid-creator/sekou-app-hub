@@ -10,7 +10,7 @@
 // ============================================================
 window.HUB_APPS = {
   "updated": "2026-12-16",
-  "saved": "2026-12-16T07:36:44.000Z",
+  "saved": "2026-12-16T07:59:10.837Z",
   "groups": ["施工","計画","積載"],
   "categories": [
     {"id":"cad","name":"図面・CAD","color":"#0068B7"},
@@ -20,5 +20,6 @@ window.HUB_APPS = {
     {"id":"doc","name":"資料・マニュアル","color":"#E4007F"}
   ],
   "apps": [
+    {"id":"SANEI_現場NOTE","name":"SANEI_現場NOTE","file":"https://takagid-creator.github.io/photo_pin_09/photo_pin_09.html","group":"施工","cat":"cad","icon":"generic","img":"https://takagid-creator.github.io/photo_pin_09/icon-512.png","proto":"web+photopin","status":"運用中","platform":["PC"],"added":"2026-12-16"}
   ]
 };
