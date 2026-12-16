@@ -525,6 +525,7 @@ body:has(#savebar:not([hidden])) .toast{bottom:calc(88px + env(safe-area-inset-b
     <div class="field">アイコン
       <div class="iconrow">
         <button type="button" class="iconpick" id="setIconBtn"><span id="setIconMini"></span><span><b>アイコンを変更</b><small>線画・画像・背景色を選べます</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="iconpick" id="setRefetch" style="margin-top:8px"><span><b>アプリから読み込み直す</b><small id="setProtoInfo"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></button>
       </div>
     </div>
     <label class="field">リンク先（URL・ファイル名）
@@ -1315,7 +1316,7 @@ function openInstalled(a){
   setTimeout(() => {
     window.removeEventListener('blur', mark); document.removeEventListener('visibilitychange', mark);
     if (left) return;
-    actBar(`「${a.name}」のインストール版を開けませんでした`, 'ブラウザで開く', () => doOpen(a, true));
+    actBar(`「${a.name}」のインストール版を開けませんでした。このPCに未インストールなら「インストール版で開く」のチェックを外してください`, 'HUBの窓で開く', () => doOpen(a, true));
   }, 2600);
 }
 function actBar(msg, label, fn){
@@ -1479,7 +1480,7 @@ function ghInfo(url){
   return { base, img: base + 'icon-192.png', proto: letters ? 'web+' + letters : '' };
 }
 const stripSecret = s => String(s || '').replace(/[#?&]?(gas|key)=[^]*$/i, m => '').replace(/#.*$/, '');
-let addMeta = { img:'' };   // 「読み込む」で取ってきたアイコン
+let addMeta = { img:'', proto:null };   // 「読み込む」で取ってきたアイコンと呼び出し名（null＝不明）
 function draft(){
   const f = new FormData(form);
   let file = String(f.get('file') || '').trim(); const hadSecret = /(gas|key)=/i.test(file); if (hadSecret) file = stripSecret(file);
@@ -1489,13 +1490,14 @@ function draft(){
   const gi = f.get('gh') ? ghInfo(file) : null;
   if (gi){ d.img = gi.img; if (gi.proto) d.proto = gi.proto; }   // URLはそのまま（photo_pin_09.html のようなファイル名も残す）
   if (addMeta.img) d.img = addMeta.img;
+  if (addMeta.proto !== null){ if (addMeta.proto) d.proto = addMeta.proto; else delete d.proto; }   // アプリ側の登録を優先
   return d;
 }
 function updateAddPreview(){ $('#addPreview').innerHTML = badgeHTML(look(draft())); }
 function addMsg(t, cls){ const el = $('#addMsg'); el.textContent = t; el.className = 'addmsg' + (cls ? ' ' + cls : ''); }
 // アプリのページと manifest から 名前・説明・アイコン を取ってくる
 async function fetchMeta(pageUrl){
-  const out = { name:'', desc:'', icon:'' };
+  const out = { name:'', desc:'', icon:'', proto:'', hasManifest:false };
   const res = await fetch(pageUrl, { cache:'no-store' });
   if (!res.ok) throw new Error(`ページを開けませんでした（${res.status}）`);
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
@@ -1511,6 +1513,9 @@ async function fetchMeta(pageUrl){
       const m = await (await fetch(mUrl, { cache:'no-store' })).json();
       out.name = m.name || m.short_name || out.name;
       out.desc = m.description || out.desc;
+      out.hasManifest = true;
+      const ph = (m.protocol_handlers || []).find(h => /^web\+[a-z]+$/i.test(h.protocol || ''));
+      out.proto = ph ? ph.protocol.toLowerCase() : '';   // アプリ側に登録されている呼び出し名
       const size = i => Math.max(...String(i.sizes || '0').split(/\s+/).map(v => v === 'any' ? 9999 : parseInt(v) || 0));
       const icons = (m.icons || []).filter(i => i.src);
       const normal = icons.filter(i => !/maskable/.test(i.purpose || '') || /any/.test(i.purpose || ''));
@@ -1534,6 +1539,7 @@ $('#addFetch').addEventListener('click', async () => {
     if (m.name) form.elements.name.value = m.name;
     if (m.desc) form.elements.desc.value = m.desc;
     addMeta.img = m.icon || '';
+    addMeta.proto = m.hasManifest ? m.proto : null;
     if (dup) addMsg(`このURLは「${dup.name}」として登録済みです`, 'ng');
     else addMsg(m.icon ? '読み込みました。カテゴリーなどを確認して「一覧に追加」を押してください' : '読み込みました（アイコンが見つからないため、公開先の icon-192.png を使います）', 'ok');
   }catch(e){
@@ -1541,9 +1547,9 @@ $('#addFetch').addEventListener('click', async () => {
   }
   updateAddPreview();
 });
-form.addEventListener('input', e => { if (e.target.name === 'file') addMeta.img = ''; updateAddPreview(); });
+form.addEventListener('input', e => { if (e.target.name === 'file'){ addMeta.img = ''; addMeta.proto = null; } updateAddPreview(); });
 $('#addBtn').addEventListener('click', () => {
-  form.reset(); addMeta.img = ''; fillCatSel(); fillGrpSel();
+  form.reset(); addMeta.img = ''; addMeta.proto = null; fillCatSel(); fillGrpSel();
   if (state.group !== 'all') $('#grpSel').value = state.group;
   addMsg('URLを入れて「読み込む」を押すと、アプリの名前・説明・アイコンを自動で取り込みます。');
   updateAddPreview(); $('#addDlg').showModal();
@@ -1558,7 +1564,7 @@ $('#addOk').addEventListener('click', () => {
   APPS.push({ id, ...d, added: today() });
   markDirty(); buildApps();
   state.cat = 'all'; state.favOnly = false; state.sel = id;
-  form.reset(); addMeta.img = '';
+  form.reset(); addMeta.img = ''; addMeta.proto = null;
   $('#addDlg').close(); renderFilters(); refresh(false);
   toast(`「${d.name}」を追加しました。右下の「GitHubに反映」で全員に届きます`);
 });
@@ -1620,6 +1626,7 @@ function openSetDlg(a){
   setEditing = a;
   $('#setTitle').textContent = `「${a.name}」の設定`;
   $('#setName').value = a.name;
+  setProtoInfo(a);
   $('#setGroup').innerHTML = radios('sg', [...GROUPS, GROUP_ALL], groupOf(a), g => esc(g) + (g===GROUP_ALL ? '<small>全グループ</small>' : ''));
   renderSetCat(a.cat);
   $('#setIconMini').innerHTML = badgeHTML(look(a));
@@ -1646,6 +1653,27 @@ $('#setFile').addEventListener('input', () => {
   $('#setFileWarn').hidden = !dup;
 });
 $('#setIconBtn').addEventListener('click', () => { if (setEditing) openIconDlg(setEditing); });
+function setProtoInfo(a){
+  $('#setProtoInfo').textContent = a.proto ? `アイコンと「インストール版で開く」の設定を更新します（今：${a.proto}）` : 'アイコンと「インストール版で開く」の設定を更新します（今：インストール版なし）';
+}
+// アプリの manifest を読み直して、アイコンとインストール版の呼び出し名を正しくする
+$('#setRefetch').addEventListener('click', async () => {
+  const t = APPS.find(x => x.id === setEditing?.id); if (!t) return;
+  const url = $('#setFile').value.trim() || t.file;
+  toast('読み込み中…');
+  try{
+    const m = await fetchMeta(url);
+    if (m.icon) t.img = m.icon;
+    if (m.hasManifest){
+      if (m.proto) t.proto = m.proto; else { delete t.proto; instSet.delete(t.id); store.set('saneiHub.inst', [...instSet]); }
+    }
+    markDirty(); buildApps(); setEditing = apps.find(x => x.id === t.id) || setEditing;
+    setProtoInfo(t); $('#setIconMini').innerHTML = badgeHTML(look(t)); paintSetPreview(); refresh(false);
+    toast(!m.hasManifest ? 'アプリの設定ファイルが見つからなかったため、アイコンだけ更新しました'
+      : t.proto ? `読み込み直しました（インストール版の呼び出し名：${t.proto}）`
+      : '読み込み直しました。このアプリはインストール版の呼び出しに対応していないため、HUBの窓で開きます');
+  }catch(e){ toast('読み込めませんでした：' + (e.message === 'Failed to fetch' ? '接続できません' : e.message)); }
+});
 // アイコン画面を閉じたら、設定画面の表示を最新にする
 $('#iconDlg').addEventListener('close', () => {
   if (!$('#setDlg').open || !setEditing) return;
