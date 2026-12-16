@@ -38,6 +38,7 @@
 }
 *,*::before,*::after{box-sizing:inherit}
 html,body{height:100%}
+html{scrollbar-gutter:stable}
 body{margin:0;font-family:var(--jp);color:var(--ink);background:var(--paper);line-height:1.6;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow-x:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2.5px solid var(--focus);outline-offset:3px}
@@ -609,6 +610,7 @@ body:has(#savebar:not([hidden])) .toast{bottom:calc(88px + env(safe-area-inset-b
 
 <script>
 window.addEventListener('error', e => {
+  if (/ResizeObserver loop/.test(e.message || '')) return;   // ブラウザが出す害のない通知なので表示しない
   const t = document.getElementById('toast'); if (!t) return;
   t.textContent = 'エラー：' + (e.message || '不明') + '（画面を再読み込みしてください）';
   t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 6000);
@@ -1917,8 +1919,15 @@ async function loadApps(silent){
 
 /* ---------- 起動 ---------- */
 renderFilters();
-new ResizeObserver(() => { if (state.view === 'carousel') sizeStage(); }).observe(stage);
-new ResizeObserver(() => { if (state.view === 'carousel') layoutDock(); }).observe(dock);
+let lastStageW = 0, lastDockW = 0;
+new ResizeObserver(() => requestAnimationFrame(() => {
+  const w = stage.clientWidth; if (state.view !== 'carousel' || Math.abs(w - lastStageW) < 2) return;
+  lastStageW = w; sizeStage();
+})).observe(stage);
+new ResizeObserver(() => requestAnimationFrame(() => {
+  const w = dock.clientWidth; if (state.view !== 'carousel' || Math.abs(w - lastDockW) < 2) return;
+  lastDockW = w; layoutDock();
+})).observe(dock);
 document.body.classList.toggle('admin', ADMIN);
 setView(state.view === 'grid' ? 'grid' : 'carousel', true);
 loadApps(false);
