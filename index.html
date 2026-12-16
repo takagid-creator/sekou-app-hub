@@ -1485,7 +1485,7 @@ function draft(){
   const d = { name:String(f.get('name')||'').trim(), file, group:f.get('group')||GROUP_ALL, cat:f.get('cat'), icon:'generic', status:f.get('status'),
     platform:[f.get('pc')&&'PC', f.get('ipad')&&'iPad'].filter(Boolean), desc:String(f.get('desc')||'').trim(), tags:[] };
   const gi = f.get('gh') ? ghInfo(file) : null;
-  if (gi){ d.file = gi.base; d.img = gi.img; if (gi.proto) d.proto = gi.proto; }
+  if (gi){ d.img = gi.img; if (gi.proto) d.proto = gi.proto; }   // URLはそのまま（photo_pin_09.html のようなファイル名も残す）
   if (addMeta.img) d.img = addMeta.img;
   return d;
 }
