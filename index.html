@@ -720,7 +720,8 @@ function visible(){
   if (q) list = list.filter(a => [a.name, a.desc, a.file, catOf(a).name, groupOf(a), ...(a.tags||[])].join(' ').toLowerCase().includes(q));
   return list;
 }
-const emptyMsg = () => (state.cat==='fav' || (state.favOnly && !apps.some(a => favs.has(a.id)))) ? '★ を押したアプリがここに並びます。'
+const emptyMsg = () => !apps.length ? (ADMIN ? 'まだアプリが登録されていません。右上の「アプリを追加」から登録してください。' : 'まだアプリが登録されていません。')
+  : (state.cat==='fav' || (state.favOnly && !apps.some(a => favs.has(a.id)))) ? '★ を押したアプリがここに並びます。'
   : state.cat==='recent' ? 'アプリを開くと、ここに履歴が並びます。'
   : '該当するアプリがありません。検索語を変えるか「すべて」を選んでください。';
 
@@ -1706,7 +1707,7 @@ $('#delOk').addEventListener('click', () => {
 function setAdmin(on, quiet){
   ADMIN = on; store.set('saneiHub.admin', on);
   document.body.classList.toggle('admin', on);
-  renderFilters(); updSave();
+  renderFilters(); updSave(); refresh(false);
   if (!quiet) toast(on ? '管理モードをONにしました（このPCだけ）' : '管理モードをOFFにしました');
 }
 // Ctrl+Shift+A、またはロゴを5回続けてクリックで切り替え
