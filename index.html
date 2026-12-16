@@ -741,7 +741,7 @@ function actionsHTML(a){
     ${sqw('copy','リンク','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>', 'title="リンクをコピー"')}
   </div>
   <div class="instrow" ${a.proto?'':'hidden'}><label class="newtab"><input type="checkbox" data-act="inst" ${instSet.has(a.id)?'checked':''}> 📲 インストール版で開く</label><button class="webbtn" type="button" data-act="openweb" ${instSet.has(a.id)?'':'hidden'}>ブラウザで開く</button><small class="insthint">${instHint(a)}</small></div>
-  <div class="opts"><label class="newtab"><input type="checkbox" data-act="newtab" ${state.newTab?'checked':''}> 新しいタブで開く</label><label class="newtab"><input type="checkbox" data-act="sfx" ${state.sfx?'checked':''}> 効果音</label></div>`;
+  <div class="opts"><label class="newtab"><input type="checkbox" data-act="newtab" ${state.newTab?'checked':''}> 新しいタブで開く</label></div>`;
 }
 // 線を引くようにアイコンを描き出す
 let plotted = null;
@@ -916,7 +916,6 @@ function renderInfo(){
   $('#iDesc').textContent = a.desc || '';
   el.querySelector('[data-act="fav"]').setAttribute('aria-pressed', favs.has(a.id));
   el.querySelector('[data-act="newtab"]').checked = state.newTab;
-  el.querySelector('[data-act="sfx"]').checked = state.sfx;
   const ir = el.querySelector('.instrow');
   if (ir){ ir.hidden = !a.proto; ir.querySelector('[data-act="inst"]').checked = instSet.has(a.id); ir.querySelector('[data-act="openweb"]').hidden = !instSet.has(a.id); ir.querySelector('.insthint').textContent = instHint(a); }
 }
@@ -1218,7 +1217,7 @@ function sfx(kind){
 function launch(a, from){
   if (!a || LZ.busy) return;
   if (!a.file){ toast('リンク先が未設定です。APPS の file を入力してください。'); return; }
-  if (!from || !from.animate){ doOpen(a); return; }
+  doOpen(a); return;   // 開く・閉じるの演出は使わない（下の演出コードは残してあるだけで動きません）
   LZ.busy = true; LZ.opened = false; LZ.closing = false;
   $('#detail').classList.remove('open'); closePop();
   if (state.view === 'carousel'){
@@ -1300,16 +1299,12 @@ function doOpen(a, forceWeb){
   if (!forceWeb && a.proto && instSet.has(a.id)){ openInstalled(a); return; }
   if (state.newTab){
     const w = window.open(a.file, '_blank');
-    if (w){
-      LZ.opened = true; LZ.busy = false;
-      return;
-    }
+    if (w) return;
   }
   location.href = a.file;   // このタブで開く（新しいタブが止められた場合も）
 }
 // インストール版（PWA）を呼び出す：アプリの manifest の protocol_handlers に登録した名前で起動する
 function openInstalled(a){
-  LZ.opened = true; LZ.busy = false;
   let left = false; const mark = () => { left = true; };
   window.addEventListener('blur', mark, { once:true });
   document.addEventListener('visibilitychange', mark, { once:true });
@@ -1317,7 +1312,6 @@ function openInstalled(a){
   setTimeout(() => {
     window.removeEventListener('blur', mark); document.removeEventListener('visibilitychange', mark);
     if (left) return;
-    if (LZ.opened) closeLaunch();
     actBar(`「${a.name}」のインストール版を開けませんでした`, 'ブラウザで開く', () => doOpen(a, true));
   }, 2600);
 }
